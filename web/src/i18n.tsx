@@ -45,6 +45,30 @@ const zh = {
 	slashCopyFailed: "复制失败，请手动复制",
 	slashCopyEmpty: "还没有可复制的助手回复",
 
+	/* goal bar */
+	goalBarTitle: "目标",
+	goalBarPlaceholder: "输入一个长期目标… 智能体会记入当前会话",
+	goalBarSet: "设置目标",
+	goalBarSetPrompt:
+		"🎯 设置目标：{goal}（{rounds}）。这是需要跨多轮自动继续的长期目标——请用 goal 工具记录并开始执行。",
+	goalBarSetRounds: "最多 {n} 轮自动续轮",
+	goalBarSetUnlimited: "不限轮数",
+	goalBarEnd: "结束目标",
+	goalBarEndPrompt:
+		"🎯 目标「{goal}」已完成或不再需要——请将目标状态更新为完成。",
+	goalBarPhaseActive: "进行中",
+	goalBarPhasePaused: "已暂停",
+	goalBarPhaseBlocked: "受阻",
+	goalBarPhaseComplete: "已完成",
+	goalBarRound: "第 {n} 轮",
+	goalBarOfRounds: "共 {n} 轮",
+	goalBarUnlimited: "不限",
+	goalBarMaxRounds: "自动续轮上限",
+	goalBarMaxRoundsTip: "0 = 不限。上限会随目标一起发给智能体。",
+	goalBarCollapse: "收起",
+	goalBarNote:
+		"目标由智能体通过 DSH goal 工具（create/update_goal）记录；每轮结束后会自动续轮，直到完成或达到轮数上限。",
+
 	/* topbar */
 	viewSwitch: "视图切换",
 	chat: "对话",
@@ -1030,8 +1054,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 	const t = useCallback<Translate>(
 		(key, vars) => {
-			let str: string = en[key];
-			if (locale === "zh") str = zh[key];
+			const table = locale === "zh" ? zh : en;
+			let str: string = table[key] ?? en[key] ?? zh[key] ?? String(key);
 			if (vars) {
 				for (const [k, v] of Object.entries(vars)) {
 					str = str.replaceAll(`{${k}}`, String(v));

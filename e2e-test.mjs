@@ -4,8 +4,23 @@
  * Usage: node e2e-test.mjs [text]
  */
 import WebSocket from "ws";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
 
-const ws = new WebSocket("ws://localhost:8790/ws");
+// The server now requires the per-install auth token (served to browsers
+// as an httpOnly cookie). Read it from the data dir so this smoke test
+// can authenticate over WebSocket.
+let authCookie = "";
+try {
+	const dataDir = process.env.DS_WEB_DATA_DIR ?? join(homedir(), ".ds-web");
+	const token = readFileSync(join(dataDir, "auth-token"), "utf8").trim();
+	if (token) authCookie = `ds_web_auth=${token}`;
+} catch { /* token-less server still allowed — connect anyway */ }
+
+const ws = new WebSocket("ws://localhost:8790/ws", {
+	headers: authCookie ? { Cookie: authCookie } : {},
+});
 const promptText = process.argv[2] ?? "用一句话介绍你自己";
 let state = null;
 let sent = false;

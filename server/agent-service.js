@@ -17,6 +17,7 @@
 
 import { spawn } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	readFileSync,
 	statSync,
@@ -86,6 +87,9 @@ const IGNORED_ENTRIES = new Set([
 	"__pycache__",
 	"coverage",
 	".pi-web",
+	".ds-web",
+	".pi",
+	".ssh",
 	".DS_Store",
 	"Thumbs.db",
 ]);
@@ -93,6 +97,9 @@ const IGNORED_ENTRIES_WIN = new Set([
 	"node_modules",
 	".git",
 	".pi-web",
+	".ds-web",
+	".pi",
+	".ssh",
 	".DS_Store",
 	"Thumbs.db",
 	"desktop.ini",
@@ -1673,6 +1680,24 @@ export class ClientSession {
 		this.emit(this.settingsSnapshot());
 	}
 
+	/** Strip secret material before sending a preset to the browser. The
+	 *  frontend treats webSearch.apiKey as write-only (the settings badge
+	 *  only checks truthiness), so a masked value keeps the "configured"
+	 *  indicator working without leaking the real key. */
+	sanitizePresetForClient(p) {
+		const out = {
+			...p,
+			config: {
+				...(p.config ?? {}),
+				webSearch: {
+					...(p.config?.webSearch ?? {}),
+					apiKey: p.config?.webSearch?.apiKey ? "********" : "",
+				},
+			},
+		};
+		return out;
+	}
+
 	settingsSnapshot() {
 		const defaultId = this.settingsStore.getDefaultPresetId();
 		const presets = this.settingsStore.listPresets();
@@ -1683,7 +1708,7 @@ export class ClientSession {
 			platform: process.platform,
 			activePresetId: this.activePresetId,
 			defaultPresetId: defaultId,
-			presets: presets.map((p) => ({
+			presets: presets.map((p) => this.sanitizePresetForClient(p)).map((p) => ({
 				id: p.id,
 				name: p.name,
 				description: p.description ?? "",
@@ -1692,7 +1717,7 @@ export class ClientSession {
 				isDefault: p.id === defaultId,
 				isActive: p.id === this.activePresetId,
 				plugins: p.plugins ?? {},
-				config: p.config ?? {},
+				config: p.config,
 				extraRows: p.extraRows ?? "",
 			})),
 			plugins: PLUGIN_CATALOG.map((p) => ({
@@ -1853,7 +1878,13 @@ export class ClientSession {
 		try {
 			const preset = this.settingsStore.getPreset(id);
 			if (!preset) throw new Error("预设不存在。");
-			this.emit({ type: "preset_view", id, content: generateCordis(preset) });
+						// Mask the web-search apiKey in the read-only view (the effective
+			// cordis.yml written to disk keeps the real value for the runtime).
+			const content = generateCordis(preset).replace(
+				/^(\s*apiKey:\s*).*$/m,
+				'$1"********"',
+			);
+			this.emit({ type: "preset_view", id, content });
 		} catch (err) {
 			this.emit({ type: "notice", level: "error", text: err.message });
 		}
@@ -1888,6 +1919,9 @@ export class ClientSession {
 		existing.apiKey = apiKey;
 		mkdirSync(this.dataDir, { recursive: true });
 		writeFileSync(keyFile, JSON.stringify(existing, null, 2));
+		if (process.platform !== "win32") {
+			try { chmodSync(keyFile, 0o600); } catch { /* best-effort */ }
+		}
 		await this.initRuntime();
 		this.emit({ type: "notice", level: "info", text: "DEEPSEEK_API_KEY 已保存并应用到 runtime。" });
 		this.flushSnapshot();

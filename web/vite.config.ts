@@ -13,6 +13,8 @@ export default defineConfig({
 	build: {
 		outDir: join(__dirname, "dist"),
 		emptyOutDir: true,
+		minify: false,
+		cssMinify: false,
 	},
 	server: {
 		port: 5173,

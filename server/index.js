@@ -15,13 +15,13 @@
  *   DSH_CORDIS_CONFIG explicit cordis.yml (defaults: next to the runtime)
  *   DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL — inherited by the runtime
  */
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import express from "express";
 import { spawn } from "node:child_process";
 import { WebSocket, WebSocketServer } from "ws";
@@ -38,6 +38,16 @@ const PORT = Number(
 );
 // Auto-open the browser unless opted out (--no-open or DS_WEB_NO_OPEN).
 const noOpen = argv.includes("--no-open") || Boolean(process.env.DS_WEB_NO_OPEN);
+const argvHost = argv.indexOf("--host");
+// Bind host: loopback by default. Set DS_WEB_HOST=0.0.0.0 (or --host) to
+// expose on the network — a security warning is printed when you do.
+const HOST =
+	argvHost !== -1 && argv[argvHost + 1]
+		? argv[argvHost + 1]
+		: (process.env.DS_WEB_HOST ?? "127.0.0.1");
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
+const hostIsLoopback = (h) => LOOPBACK_HOSTS.has(String(h ?? "").toLowerCase());
+const boundLoopback = hostIsLoopback(HOST);
 
 /** Open the default browser to `url`, best-effort and non-blocking. */
 function openBrowser(url) {
@@ -69,8 +79,94 @@ const CWD = resolve(process.env.DS_WEB_CWD ?? process.cwd());
 const DATA_DIR = resolve(process.env.DS_WEB_DATA_DIR ?? join(homedir(), ".ds-web"));
 const SESSION_DIR_ROOT = join(DATA_DIR, "sessions");
 
+// ---------------------------------------------------------------------------
+// Security: loopback-only binding by default + a per-install auth token.
+// The token reaches the browser as an httpOnly SameSite=Strict cookie on the
+// page response; the WebSocket handshake and /api/file require it, and
+// cross-origin WebSocket connections are rejected (CSWSH defence).
+// ---------------------------------------------------------------------------
+try {
+	mkdirSync(DATA_DIR, { recursive: true });
+	if (process.platform !== "win32") chmodSync(DATA_DIR, 0o700);
+} catch { /* best-effort */ }
+
+const AUTH_TOKEN = (() => {
+	const file = join(DATA_DIR, "auth-token");
+	try {
+		if (existsSync(file)) {
+			const t = readFileSync(file, "utf8").trim();
+			if (t.length >= 16) return t;
+		}
+	} catch { /* regenerate below */ }
+	const t = randomBytes(32).toString("hex");
+	try {
+		mkdirSync(DATA_DIR, { recursive: true });
+		writeFileSync(file, t + "\n", "utf8");
+		if (process.platform !== "win32") chmodSync(file, 0o600);
+	} catch { /* ephemeral token for this run only */ }
+	return t;
+})();
+
+const AUTH_COOKIE = "ds_web_auth";
+const AUTH_COOKIE_OPTS = {
+	httpOnly: true,
+	sameSite: "strict",
+	path: "/",
+	maxAge: 365 * 24 * 60 * 60 * 1000,
+};
+function cookieValue(header, name) {
+	if (!header) return null;
+	for (const part of header.split(";")) {
+		const eq = part.indexOf("=");
+		if (eq === -1) continue;
+		if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+	}
+	return null;
+}
+function tokenOk(token) {
+	if (typeof token !== "string" || token.length !== AUTH_TOKEN.length) return false;
+	try {
+		return timingSafeEqual(Buffer.from(token, "utf8"), Buffer.from(AUTH_TOKEN, "utf8"));
+	} catch {
+		return false;
+	}
+}
+function hostnameOf(host) {
+	const h = String(host ?? "");
+	if (h.startsWith("[")) {
+		const end = h.indexOf("]");
+		return end === -1 ? h : h.slice(1, end);
+	}
+	const colon = h.lastIndexOf(":");
+	return colon === -1 ? h : h.slice(0, colon);
+}
+function authCookieOk(req) {
+	return tokenOk(cookieValue(req.headers.cookie, AUTH_COOKIE));
+}
+
 const app = express();
 app.use(express.json({ limit: "10mb" }));
+
+// Loopback mode: reject requests whose Host header is not loopback —
+// blocks DNS-rebinding tricks that point an attacker domain at 127.0.0.1.
+if (boundLoopback) {
+	app.use((req, res, next) => {
+		if (!hostIsLoopback(hostnameOf(req.headers.host))) {
+			res.status(403).end("forbidden host");
+			return;
+		}
+		next();
+	});
+}
+
+// Drop the auth cookie on every page/asset response so the browser holds
+// it before the WebSocket / /api/file calls go out.
+app.use((req, res, next) => {
+	if (!req.path.startsWith("/api/") && req.path !== "/ws") {
+		res.cookie(AUTH_COOKIE, AUTH_TOKEN, AUTH_COOKIE_OPTS);
+	}
+	next();
+});
 
 app.get("/api/health", (_req, res) => {
 	res.json({ ok: true, dsh: true, cwd: CWD, pid: process.pid });
@@ -78,6 +174,10 @@ app.get("/api/health", (_req, res) => {
 
 /** Stream a workspace file over HTTP (media preview / download). */
 app.get("/api/file", async (req, res) => {
+	if (!authCookieOk(req)) {
+		res.status(403).end("forbidden");
+		return;
+	}
 	try {
 		const raw = typeof req.query.path === "string" ? req.query.path : "";
 		const cid = typeof req.query.clientId === "string" ? req.query.clientId : "";
@@ -146,7 +246,34 @@ service.onQuit = () => {
 	return true;
 };
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
+	// Security gate: auth cookie, loopback Host (when bound to loopback) and
+	// same-origin / loopback Origin (CSWSH). Non-browser clients (no Origin
+	// header, e.g. e2e-test.mjs) are accepted when the cookie is valid.
+	if (!authCookieOk(req)) {
+		ws.close(1008, "unauthorized");
+		return;
+	}
+	if (boundLoopback && !hostIsLoopback(hostnameOf(req.headers.host))) {
+		ws.close(1008, "forbidden host");
+		return;
+	}
+	const origin = req.headers.origin;
+	if (origin) {
+		if (origin === "null") {
+			ws.close(1008, "forbidden origin");
+			return;
+		}
+		let originHost = "";
+		try {
+			originHost = new URL(origin).hostname.toLowerCase();
+		} catch { /* handled below */ }
+		const reqHost = hostnameOf(req.headers.host).toLowerCase();
+		if (!hostIsLoopback(originHost) && originHost !== reqHost) {
+			ws.close(1008, "forbidden origin");
+			return;
+		}
+	}
 	let clientId = null;
 	let closed = false;
 	let pending = [];

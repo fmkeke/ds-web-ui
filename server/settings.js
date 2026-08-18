@@ -21,7 +21,7 @@
  * here; the loader evaluates the `!!js` expressions at boot.
  */
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -238,6 +238,9 @@ export class SettingsStore {
 
 	_save() {
 		writeFileSync(this.file, JSON.stringify(this.data, null, 2), "utf8");
+		if (process.platform !== "win32") {
+			try { chmodSync(this.file, 0o600); } catch { /* best-effort */ }
+		}
 	}
 
 	/** Absolute path of the settings file (for debugging / docs). */
