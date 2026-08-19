@@ -349,6 +349,15 @@ wss.on("connection", (ws, req) => {
 			case "set_cwd":
 				void cs.setCwd(msg.path);
 				break;
+			case "create_workspace":
+				void cs.createWorkspace(msg.path);
+				break;
+			case "add_project":
+				void cs.addProject(msg.path);
+				break;
+			case "remove_project":
+				void cs.removeProject(msg.path);
+				break;
 			case "complete_path":
 				void cs.completePath(msg.path);
 				break;

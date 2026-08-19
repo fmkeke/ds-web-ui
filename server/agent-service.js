@@ -48,6 +48,21 @@ import {
 	SettingsStore,
 	generateCordis,
 } from "./settings.js";
+import {
+	BUILTIN_PROVIDER_IDS,
+	buildModelCatalog,
+	findModelRoute,
+	getOpenRouterConfig,
+	isDeepseekConfigured,
+	listBuiltinProviders,
+	listCustomProviders,
+	resolveLlmCordisConfig,
+	resolveLlmEnv,
+	saveCustomProvider,
+	saveOpenRouterApiKey,
+	saveOpenRouterModels,
+	deleteCustomProvider,
+} from "./models-config.js";
 
 const SNAPSHOT_INTERVAL_MS = 60;
 const WIDGET_REFRESH_MS = 2000;
@@ -194,6 +209,52 @@ export function workspacePath(wsRoot, raw) {
 	return { abs, rel: relative(root, abs) };
 }
 
+/** Expand a user-typed path to an absolute platform path. Handles ~, bare
+ *  drive letters ("E:"), and relative inputs (against baseDir). Used by the
+ *  "add existing directory" flow. */
+function expandInputPath(input, baseDir) {
+	const raw = String(input ?? "").trim();
+	if (raw === "") return null;
+	const home = homedir();
+	let expanded = raw;
+	// Bare drive letter ("E:") — handle BEFORE resolve, which would treat
+	// "E:" as a drive-relative path instead of the drive root.
+	if (/^[a-zA-Z]:$/.test(expanded)) {
+		expanded += sep;
+	} else if (expanded === "~" || expanded === "~" + sep) {
+		expanded = home;
+	} else if (expanded.startsWith("~" + sep) || expanded.startsWith("~/")) {
+		expanded = home + sep + expanded.slice(2);
+	} else if (!isAbsolute(expanded)) {
+		expanded = resolve(baseDir, expanded);
+	}
+	return resolve(expanded);
+}
+
+/** Expand a user-typed path to an absolute path WITHOUT joining it to the
+ *  current workspace (no name/parent or cwd concatenation). Accepts absolute
+ *  paths, `~`/`~\`, and bare drive letters (`E:`). Relative paths are
+ *  REJECTED (returns null) — callers that want cwd-relative expansion must
+ *  use expandInputPath instead. */
+function expandAbsoluteInputPath(input) {
+	const raw = String(input ?? "").trim();
+	if (raw === "") return null;
+	const home = homedir();
+	let expanded = raw;
+	// Bare drive letter ("E:") — handle BEFORE resolve, which would treat
+	// "E:" as a drive-relative path instead of the drive root.
+	if (/^[a-zA-Z]:$/.test(expanded)) {
+		expanded += sep;
+	} else if (expanded === "~" || expanded === "~" + sep) {
+		expanded = home;
+	} else if (expanded.startsWith("~" + sep) || expanded.startsWith("~/")) {
+		expanded = home + sep + expanded.slice(2);
+	} else if (!isAbsolute(expanded)) {
+		return null; // relative path => reject, never join to cwd
+	}
+	return resolve(expanded);
+}
+
 /** Decode bytes: strict UTF-8, falling back to GBK (Windows legacy Chinese
  *  files), then latin1 as a last resort. */
 function decodeText(buf) {
@@ -261,10 +322,33 @@ class ClientStateStore {
 	recordProject(cwd) {
 		const now = Date.now();
 		this.state.projects = [
-			{ path: cwd, lastUsed: now },
+			{ path: cwd, lastUsed: now, pinned: this.isPinned(cwd) },
 			...this.state.projects.filter((p) => p.path !== cwd),
 		].slice(0, 30);
 		this.save();
+	}
+
+	/** Pin a workspace so it stays in the left-panel workspace list. */
+	pinProject(path) {
+		const now = Date.now();
+		this.state.projects = [
+			{ path, lastUsed: now, pinned: true },
+			...this.state.projects.filter((p) => p.path !== path),
+		].slice(0, 30);
+		this.save();
+	}
+
+	/** Unpin a workspace (it stays in the recent-projects list). */
+	unpinProject(path) {
+		this.state.projects = this.state.projects.map((p) =>
+			p.path === path ? { ...p, pinned: false } : p,
+		);
+		this.save();
+	}
+
+	isPinned(path) {
+		const p = this.state.projects.find((x) => x.path === path);
+		return Boolean(p && p.pinned);
 	}
 
 	get projects() {
@@ -776,11 +860,28 @@ export class ClientSession {
 
 	// -- runtime lifecycle --------------------------------------------------
 
+	/** Merged model list (DeepSeek + OpenRouter + custom). */
+	allModels() {
+		return buildModelCatalog(this.dataDir, DSH_MODELS);
+	}
+
+	modelRoute(modelId = this.model) {
+		return findModelRoute(this.dataDir, DSH_MODELS, modelId);
+	}
+
+	llmCordisOverride() {
+		return resolveLlmCordisConfig(this.dataDir, this.modelRoute());
+	}
+
 	async initRuntime() {
 		await this.disposeRuntime();
 		let cordisPath;
 		try {
-			cordisPath = this.settingsStore.writeEffectiveCordis(this.clientId, this.activePresetId);
+			cordisPath = this.settingsStore.writeEffectiveCordis(
+				this.clientId,
+				this.activePresetId,
+				this.llmCordisOverride(),
+			);
 		} catch (err) {
 			console.error("[dsh] cordis generation failed:", err);
 			this.emit({ type: "notice", level: "error", text: `设置应用失败：${err.message}` });
@@ -814,36 +915,11 @@ export class ClientSession {
 		}
 	}
 
-	/** Merge environment: DEEPSEEK_API_KEY / BASE_URL from the key file or the
-	 *  pi agent's auth.json (~/.pi/agent/auth.json, deepseek provider). */
+	/** Merge environment for the active model's provider route. */
 	dshEnv() {
-		const env = {};
-		try {
-			const kf = JSON.parse(
-				readFileSync(join(this.dataDir, "dsh-key.json"), "utf8"),
-			);
-			if (kf.apiKey) env.DEEPSEEK_API_KEY = kf.apiKey;
-			if (kf.baseUrl) env.DEEPSEEK_BASE_URL = kf.baseUrl;
-			return env;
-		} catch {
-			// no key file — fall through
-		}
-		// Reuse the pi agent's stored DeepSeek credential when present.
-		for (const authPath of [
-			join(homedir(), ".pi", "agent", "auth.json"),
-		]) {
-			try {
-				const auth = JSON.parse(readFileSync(authPath, "utf8"));
-				const dk = auth?.deepseek;
-				if (dk?.key) {
-					env.DEEPSEEK_API_KEY = dk.key;
-					if (dk.baseUrl) env.DEEPSEEK_BASE_URL = dk.baseUrl;
-				}
-			} catch {
-				// continue
-			}
-		}
-		return env;
+		const fromRoute = resolveLlmEnv(this.dataDir, this.modelRoute());
+		if (Object.keys(fromRoute).length > 0) return fromRoute;
+		return {};
 	}
 
 	async disposeRuntime() {
@@ -1013,12 +1089,15 @@ export class ClientSession {
 			messages,
 			streamingMessage: conv.streamingUiMessage(),
 			isStreaming: conv.isStreaming,
-			model: {
-				id: conv.model,
-				name: modelName(conv.model),
-				provider: "deepseek",
-				vision: false,
-			},
+			model: (() => {
+				const route = this.modelRoute(conv.model);
+				return {
+					id: conv.model,
+					name: route?.name ?? modelName(conv.model, this.dataDir),
+					provider: route?.provider ?? "deepseek",
+					vision: route?.vision ?? false,
+				};
+			})(),
 			thinkingLevel: this.thinkingLevel,
 			availableThinkingLevels: ["off"],
 			goal: conv.goal,
@@ -1044,25 +1123,16 @@ export class ClientSession {
 		};
 	}
 
-	/** DSH config readiness: DEEPSEEK_API_KEY resolvable (env or key file). */
+	/** At least one provider credential is available for the agent. */
 	isConfigured() {
 		const now = Date.now();
 		if (now - this.configCheckCache.at < 2000) return this.configCheckCache.configured;
-		let configured = false;
-		try {
-			const kf = JSON.parse(readFileSync(join(this.dataDir, "dsh-key.json"), "utf8"));
-			configured = typeof kf.apiKey === "string" && kf.apiKey.length > 0;
-		} catch {
-			try {
-				const auth = JSON.parse(
-					readFileSync(join(homedir(), ".pi", "agent", "auth.json"), "utf8"),
-				);
-				configured = typeof auth?.deepseek?.key === "string" && auth.deepseek.key.length > 0;
-			} catch {
-				configured = typeof process.env.DEEPSEEK_API_KEY === "string" &&
-					process.env.DEEPSEEK_API_KEY.length > 0;
-			}
-		}
+		const deepseek = isDeepseekConfigured(this.dataDir);
+		const openrouter = getOpenRouterConfig(this.dataDir).apiKey.length > 0;
+		const custom = listCustomProviders(this.dataDir).some(
+			(p) => typeof p.apiKey === "string" && p.apiKey.trim().length > 0,
+		);
+		const configured = deepseek || openrouter || custom;
 		this.configCheckCache = { at: now, configured };
 		return configured;
 	}
@@ -1192,18 +1262,28 @@ export class ClientSession {
 	}
 
 	async cycleModel() {
-		const i = DSH_MODELS.findIndex((m) => m.id === this.model);
-		const next = DSH_MODELS[(i + 1) % DSH_MODELS.length];
-		await this.setModel(next.id);
+		const models = this.allModels();
+		const i = models.findIndex((m) => m.id === this.model);
+		const next = models[(i + 1) % models.length];
+		if (next) await this.setModel(next.id);
 	}
 
 	async setModel(modelId) {
 		if (modelId === this.model) return;
+		const route = this.modelRoute(modelId);
+		if (!route) {
+			this.emit({ type: "notice", level: "error", text: `未知模型：${modelId}` });
+			return;
+		}
 		this.model = modelId;
+		this.provider = DEFAULT_PROVIDER;
 		for (const conv of this.convs.values()) conv.model = modelId;
-		// Restart the runtime so the new model applies to the next request.
 		await this.initRuntime();
-		this.emit({ type: "notice", level: "info", text: `模型已切换为 ${modelId}（下次请求生效）` });
+		this.emit({
+			type: "notice",
+			level: "info",
+			text: `模型已切换为 ${route.name ?? modelId}（下次请求生效）`,
+		});
 		this.flushSnapshot();
 	}
 
@@ -1232,6 +1312,7 @@ export class ClientSession {
 		if (resolve(abs) === resolve(this.cwd)) return;
 		this.cwd = resolve(abs);
 		this.stateStore.recordProject(this.cwd);
+		this.pushProjects(); // refresh the recent-workspaces picker
 		// Rebuild runtime + conversation for the new workspace.
 		await this.initRuntime();
 		await this.resumeRecent();
@@ -1243,15 +1324,85 @@ export class ClientSession {
 		this.emit({ type: "notice", level: "info", text: `工作目录已切换：${this.cwd}` });
 	}
 
+	/** Add an existing directory as a pinned workspace (left-panel list). */
+	async addProject(path) {
+		const abs = expandInputPath(path, this.cwd);
+		if (!abs) {
+			this.emit({ type: "notice", level: "error", text: "工作区路径不能为空" });
+			return;
+		}
+		try {
+			if (!statSync(abs).isDirectory()) throw new Error("not a directory");
+		} catch {
+			this.emit({ type: "notice", level: "error", text: `不是有效的目录：${path}` });
+			return;
+		}
+		this.stateStore.pinProject(abs);
+		this.pushProjects();
+		this.emit({ type: "notice", level: "info", text: `工作区已添加：${abs}` });
+	}
+
+	/** Remove a workspace from the pinned list (stays in recent projects). */
+	async removeProject(path) {
+		const abs = expandInputPath(path, this.cwd);
+		if (!abs) return;
+		this.stateStore.unpinProject(abs);
+		this.pushProjects();
+	}
+	/** Create or open a workspace directory and switch to it. `path` must be a
+	 *  FULL directory path — used as-is and NEVER joined to the current
+	 *  workspace (relative paths are rejected). `~`, bare drive letters
+	 *  (`E:`) and absolute paths are accepted. Missing directories are created
+	 *  with mkdir -p; an existing directory is simply opened (pinned +
+	 *  switched to). */
+	async createWorkspace(path) {
+		const err = (text) => this.emit({ type: "notice", level: "error", text });
+		const abs = expandAbsoluteInputPath(path);
+		if (!abs) {
+			const raw = String(path ?? "").trim();
+			err(
+				raw === ""
+					? "工作区路径不能为空"
+					: "请输入完整路径（如 D:\\projects\\my-app），不支持相对路径",
+			);
+			return;
+		}
+		let existing = null;
+		try {
+			existing = statSync(abs);
+		} catch {
+			/* ENOENT → create below */
+		}
+		if (existing && !existing.isDirectory()) {
+			err("无法创建工作区：已存在且不是目录");
+			return;
+		}
+		if (!existing) {
+			try {
+				mkdirSync(abs, { recursive: true });
+			} catch (e) {
+				err("无法创建工作区：" + (e && e.message ? e.message : String(e)));
+				return;
+			}
+		}
+		// Pin BEFORE switching: setCwd's intermediate projects push then already
+		// shows the new workspace as pinned (no recent -> pinned flicker).
+		this.stateStore.pinProject(abs);
+		await this.setCwd(abs);
+		this.pushProjects();
+		if (!existing) {
+			this.emit({ type: "notice", level: "info", text: `工作区已创建：${this.cwd}` });
+		}
+	}
 	async listModels() {
 		this.emit({
 			type: "models",
-			models: DSH_MODELS.map((m) => ({
+			models: this.allModels().map((m) => ({
 				id: m.id,
 				name: m.name,
 				provider: m.provider,
-				reasoning: false,
-				vision: false,
+				reasoning: m.reasoning ?? false,
+				vision: m.vision ?? false,
 			})),
 		});
 	}
@@ -1410,19 +1561,20 @@ export class ClientSession {
 				await this.newChat();
 				return true;
 			case "model": {
+				const catalog = this.allModels();
 				if (!args) {
-					const current = DSH_MODELS.find((m) => m.id === this.model);
+					const current = catalog.find((m) => m.id === this.model);
 					this.emit({
 						type: "notice",
 						level: "info",
 						text: current
 							? `当前模型：${current.name}（${current.id}）。用法：/model <名称>`
-						: `用法：/model <名称>`,
+							: `用法：/model <名称>`,
 					});
 					return true;
 				}
 				const query = args.toLowerCase();
-				const matches = DSH_MODELS.filter(
+				const matches = catalog.filter(
 					(m) =>
 						m.id.toLowerCase().includes(query) ||
 						m.name.toLowerCase().includes(query),
@@ -1909,6 +2061,26 @@ export class ClientSession {
 	}
 
 	async setProviderApiKey(provider, apiKey) {
+		const id = String(provider ?? "").trim();
+		const key = String(apiKey ?? "").trim();
+		if (!key) {
+			this.emit({ type: "notice", level: "error", text: "API 密钥不能为空。" });
+			return;
+		}
+		if (id === "openrouter") {
+			saveOpenRouterApiKey(this.dataDir, key);
+			this.configCheckCache = { at: 0, configured: false };
+			await this.initRuntime();
+			this.emit({ type: "notice", level: "info", text: "OpenRouter API 密钥已保存。" });
+			this.listProviders();
+			this.listModels();
+			this.flushSnapshot();
+			return;
+		}
+		if (id !== "deepseek") {
+			this.emit({ type: "notice", level: "error", text: `未知内置服务商：${id}` });
+			return;
+		}
 		const keyFile = join(this.dataDir, "dsh-key.json");
 		let existing = {};
 		try {
@@ -1916,42 +2088,107 @@ export class ClientSession {
 		} catch {
 			existing = {};
 		}
-		existing.apiKey = apiKey;
+		existing.apiKey = key;
 		mkdirSync(this.dataDir, { recursive: true });
 		writeFileSync(keyFile, JSON.stringify(existing, null, 2));
 		if (process.platform !== "win32") {
 			try { chmodSync(keyFile, 0o600); } catch { /* best-effort */ }
 		}
+		this.configCheckCache = { at: 0, configured: false };
 		await this.initRuntime();
-		this.emit({ type: "notice", level: "info", text: "DEEPSEEK_API_KEY 已保存并应用到 runtime。" });
+		this.emit({ type: "notice", level: "info", text: "DeepSeek API 密钥已保存并应用到 runtime。" });
+		this.listProviders();
 		this.flushSnapshot();
 	}
 
-	// -- dialogs / models-config are pi-specific: provide inert answers ---------
-
 	async listModelsConfig() {
-		this.emit({ type: "models_config", providers: [] });
+		const custom = listCustomProviders(this.dataDir);
+		const or = getOpenRouterConfig(this.dataDir);
+		const providers = [...custom];
+		if (or.apiKey || or.models.length > 0) {
+			providers.unshift({
+				providerId: "openrouter",
+				name: "OpenRouter",
+				api: "openai-completions",
+				baseUrl: or.baseUrl,
+				apiKey: or.apiKey || undefined,
+				models: or.models.map((m) => ({
+					id: m.id,
+					name: m.name,
+					reasoning: m.reasoning,
+					input: m.input,
+					contextWindow: m.contextWindow,
+					maxTokens: m.maxTokens,
+				})),
+			});
+		}
+		this.emit({ type: "models_config", providers });
 	}
 
 	async saveModelConfig(providerId, config) {
-		this.emit({ type: "notice", level: "info", text: "DSH 使用内置 DeepSeek 适配器，无需自定义模型配置。" });
+		const id = String(providerId ?? "").trim();
+		if (!id) {
+			this.emit({ type: "notice", level: "error", text: "服务商 ID 不能为空。" });
+			return;
+		}
+		try {
+			if (id === "openrouter") {
+				const models = Array.isArray(config?.models) ? config.models : [];
+				if (models.length === 0) {
+					this.emit({ type: "notice", level: "error", text: "请至少添加一个 OpenRouter 模型 ID。" });
+					return;
+				}
+				saveOpenRouterModels(this.dataDir, models);
+				if (typeof config?.apiKey === "string" && config.apiKey.trim()) {
+					saveOpenRouterApiKey(this.dataDir, config.apiKey.trim());
+				}
+			} else if (BUILTIN_PROVIDER_IDS.includes(id)) {
+				this.emit({ type: "notice", level: "error", text: `${id} 是内置服务商，请使用密钥保存入口。` });
+				return;
+			} else {
+				saveCustomProvider(this.dataDir, id, config);
+			}
+		} catch (err) {
+			this.emit({ type: "notice", level: "error", text: err.message });
+			return;
+		}
+		this.configCheckCache = { at: 0, configured: false };
+		await this.initRuntime();
+		this.listModelsConfig();
+		this.listModels();
+		this.listProviders();
+		this.emit({ type: "notice", level: "info", text: "模型配置已保存并生效。" });
+		this.flushSnapshot();
 	}
 
 	async deleteModelConfig(providerId) {
-		/* no-op */
+		const id = String(providerId ?? "").trim();
+		if (BUILTIN_PROVIDER_IDS.includes(id)) {
+			this.emit({ type: "notice", level: "error", text: `不能删除内置服务商 ${id}。` });
+			return;
+		}
+		try {
+			deleteCustomProvider(this.dataDir, id);
+		} catch (err) {
+			this.emit({ type: "notice", level: "error", text: err.message });
+			return;
+		}
+		if (this.modelRoute()?.providerId === id) {
+			this.model = DEFAULT_MODEL;
+		}
+		await this.initRuntime();
+		this.listModelsConfig();
+		this.listModels();
+		this.emit({ type: "notice", level: "info", text: `已删除自定义服务商 ${id}。` });
+		this.flushSnapshot();
 	}
 
 	async listProviders() {
 		this.emit({
 			type: "providers_status",
-			providers: [
-				{
-					id: "deepseek",
-					name: "DeepSeek (DSH 内置适配器)",
-					configured: this.isConfigured(),
-					source: this.isConfigured() ? "stored/env" : undefined,
-				},
-			],
+			providers: listBuiltinProviders(this.dataDir, {
+				deepseekConfigured: isDeepseekConfigured(this.dataDir),
+			}),
 		});
 	}
 
@@ -2008,8 +2245,8 @@ export class ClientSession {
 	}
 }
 
-function modelName(id) {
-	return DSH_MODELS.find((m) => m.id === id)?.name ?? id;
+function modelName(id, dataDir) {
+	return buildModelCatalog(dataDir, DSH_MODELS).find((m) => m.id === id)?.name ?? id;
 }
 
 // ---------------------------------------------------------------------------

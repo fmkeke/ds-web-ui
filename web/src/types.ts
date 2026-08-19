@@ -210,6 +210,9 @@ export type ClientMessage =
 	| { type: "set_model"; modelId: string }
 	| { type: "set_thinking"; level: string }
 	| { type: "set_cwd"; path: string }
+	| { type: "create_workspace"; path: string }
+	| { type: "add_project"; path: string }
+	| { type: "remove_project"; path: string }
 	| { type: "complete_path"; path: string }
 	| { type: "dialog_response"; id: number; value: string | boolean | null }
 	// -- self-update ----------------------------------------------------------
@@ -234,8 +237,8 @@ export type ClientMessage =
 	| { type: "set_default_preset"; id: string }
 	/** Create a custom preset as a copy of an existing one. */
 	| { type: "create_preset"; fromId: string; id: string; name: string }
-	/** Edit a custom preset's metadata (name / description). */
-	| { type: "update_preset"; id: string; name?: string; description?: string }
+	/** Edit a custom preset's metadata (name / description / extra cordis rows). */
+	| { type: "update_preset"; id: string; name?: string; description?: string; extraRows?: string }
 	| { type: "delete_preset"; id: string }
 	/** Save plugin toggles / config cards into the ACTIVE preset (restarts runtime). */
 	| {
@@ -278,6 +281,8 @@ export interface ProjectSummary {
 	path: string;
 	/** Last time this workspace was used (ms epoch) — drives the sort order. */
 	lastUsed: number;
+	/** True when the user pinned this directory to the workspaces list. */
+	pinned?: boolean;
 }
 
 /** One RUNNING conversation of the current project (each runs its own session
@@ -369,6 +374,8 @@ export interface ProviderStatus {
 	name: string;
 	configured: boolean;
 	source?: string;
+	/** OpenRouter: number of user-added model ids. */
+	modelsCount?: number;
 }
 
 /* ------------------------------------------------------------------------

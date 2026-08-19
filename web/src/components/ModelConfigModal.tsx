@@ -62,6 +62,18 @@ const emptyDraft = (): Draft => ({
 	models: [emptyModel()],
 });
 
+const BUILTIN_IDS = new Set(["deepseek", "openrouter"]);
+
+const emptyOpenRouterDraft = (): Draft => ({
+	providerId: "openrouter",
+	name: "OpenRouter",
+	api: "openai-completions",
+	baseUrl: "https://openrouter.ai/api/v1",
+	apiKey: "",
+	authHeader: true,
+	models: [emptyModel()],
+});
+
 function toDraft(p: UiProviderConfig): Draft {
 	return {
 		providerId: p.providerId,
@@ -81,6 +93,11 @@ function toDraft(p: UiProviderConfig): Draft {
 	};
 }
 
+function toOpenRouterDraft(p?: UiProviderConfig): Draft {
+	if (p) return toDraft(p);
+	return emptyOpenRouterDraft();
+}
+
 export function ModelConfigModal({
 	send,
 	providers,
@@ -92,6 +109,10 @@ export function ModelConfigModal({
 	/** Built-in provider rows: providerId → inline key being typed. */
 	const [keys, setKeys] = useState<Record<string, string>>({});
 	const [savingKey, setSavingKey] = useState<string | null>(null);
+
+	const openrouterConfig = providers.find((p) => p.providerId === "openrouter");
+	const customProviders = providers.filter((p) => !BUILTIN_IDS.has(p.providerId));
+	const editingOpenRouter = editing?.providerId === "openrouter";
 
 	// Fresh config when the modal opens.
 	useEffect(() => {
@@ -135,6 +156,13 @@ export function ModelConfigModal({
 			models,
 		};
 		send({ type: "save_model_config", providerId, config });
+		if (providerId === "openrouter") {
+			setEditing(null);
+			send({ type: "list_models_config" });
+			send({ type: "list_providers" });
+			send({ type: "list_models" });
+			return;
+		}
 		onClose();
 	};
 
@@ -171,7 +199,13 @@ export function ModelConfigModal({
 					<FiX />
 				</button>
 				<div className="modal-head">
-					<h2>{editing ? t("editProvider") : t("manageModelsTitle")}</h2>
+					<h2>
+						{editingOpenRouter
+							? t("editOpenRouterModels")
+							: editing
+								? t("editProvider")
+								: t("manageModelsTitle")}
+					</h2>
 				</div>
 
 				{!editing ? (
@@ -180,6 +214,7 @@ export function ModelConfigModal({
 							{t("builtinProviders")}{" "}
 							<em className="section-hint">{t("hintKeyOnly")}</em>
 						</div>
+						<p className="modal-desc">{t("openrouterHint")}</p>
 						<div className="provider-list">
 							{providerStatus.length === 0 && (
 								<div className="dd-loading">{t("loading")}</div>
@@ -195,15 +230,32 @@ export function ModelConfigModal({
 													{t("configuredBadge")}
 												</span>
 											)}
+											{p.id === "openrouter" && (p.modelsCount ?? 0) > 0 && (
+												<span className="auth-badge dim">
+													{t("modelsCount", { n: p.modelsCount ?? 0 })}
+												</span>
+											)}
 											{p.source && !p.configured && (
 												<span className="auth-badge dim">{p.source}</span>
 											)}
 										</span>
 									</div>
 									<div className="provider-actions">
-										{p.configured ? (
+										{p.id === "openrouter" && (
+											<button
+												type="button"
+												className="btn sm"
+												onClick={() =>
+													setEditing(toOpenRouterDraft(openrouterConfig))
+												}
+											>
+												<FiEdit2 /> {t("manageOpenRouterModels")}
+											</button>
+										)}
+										{p.configured && p.id !== "openrouter" && (
 											<span className="auth-badge">{t("keyReady")}</span>
-										) : (
+										)}
+										{!p.configured && (
 											<>
 												<input
 													type="password"
@@ -227,6 +279,9 @@ export function ModelConfigModal({
 												</button>
 											</>
 										)}
+										{p.configured && p.id === "openrouter" && (
+											<span className="auth-badge">{t("keyReady")}</span>
+										)}
 									</div>
 								</div>
 							))}
@@ -234,11 +289,11 @@ export function ModelConfigModal({
 
 						<div className="form-section-title">{t("customProviders")}</div>
 						<p className="modal-desc">{t("customDesc")}</p>
-						{providers.length === 0 && (
+						{customProviders.length === 0 && (
 							<div className="dd-loading">{t("noCustomProviders")}</div>
 						)}
 						<div className="provider-list">
-							{providers.map((p) => (
+							{customProviders.map((p) => (
 								<div className="provider-row" key={p.providerId}>
 									<div className="provider-info">
 										<span className="provider-name">{p.providerId}</span>
@@ -280,6 +335,70 @@ export function ModelConfigModal({
 							</button>
 						</div>
 					</>
+				) : editingOpenRouter ? (
+					<div className="provider-form">
+						<p className="modal-desc">{t("openrouterModelIdHint")}</p>
+						<div className="form-section-title">{t("modelsTitle")}</div>
+						{editing.models.map((m, i) => (
+							<div className="model-row" key={i}>
+								<input
+									type="text"
+									value={m.id}
+									onChange={(e) => setModel(i, { id: e.target.value })}
+									placeholder={t("openrouterModelIdPh")}
+								/>
+								<input
+									type="text"
+									value={m.name}
+									onChange={(e) => setModel(i, { name: e.target.value })}
+									placeholder={t("displayName")}
+								/>
+								<button
+									type="button"
+									className="iconbtn danger"
+									title={t("removeModel")}
+									onClick={() =>
+										setEditing({
+											...editing,
+											models: editing.models.filter((_, j) => j !== i),
+										})
+									}
+								>
+									<FiTrash2 />
+								</button>
+							</div>
+						))}
+						<button
+							type="button"
+							className="btn"
+							onClick={() =>
+								setEditing({
+									...editing,
+									models: [...editing.models, emptyModel()],
+								})
+							}
+						>
+							<FiPlus /> {t("addModel")}
+						</button>
+
+						<div className="modal-actions">
+							<button
+								type="button"
+								className="btn"
+								onClick={() => setEditing(null)}
+							>
+								{t("cancel")}
+							</button>
+							<button
+								type="button"
+								className="btn primary"
+								disabled={!editing.models.some((m) => m.id.trim())}
+								onClick={save}
+							>
+								{t("save")}
+							</button>
+						</div>
+					</div>
 				) : (
 					<div className="provider-form">
 						<div className="form-grid">
@@ -290,7 +409,7 @@ export function ModelConfigModal({
 								<input
 									type="text"
 									value={editing.providerId}
-									disabled={providers.some(
+									disabled={customProviders.some(
 										(p) => p.providerId === editing.providerId,
 									)}
 									onChange={(e) =>

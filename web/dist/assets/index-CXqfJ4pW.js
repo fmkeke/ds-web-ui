@@ -7197,6 +7197,9 @@ function FiRefreshCw(props) {
 function FiPlus(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "line", "attr": { "x1": "12", "y1": "5", "x2": "12", "y2": "19" }, "child": [] }, { "tag": "line", "attr": { "x1": "5", "y1": "12", "x2": "19", "y2": "12" }, "child": [] }] })(props);
 }
+function FiPlusSquare(props) {
+  return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "rect", "attr": { "x": "3", "y": "3", "width": "18", "height": "18", "rx": "2", "ry": "2" }, "child": [] }, { "tag": "line", "attr": { "x1": "12", "y1": "8", "x2": "12", "y2": "16" }, "child": [] }, { "tag": "line", "attr": { "x1": "8", "y1": "12", "x2": "16", "y2": "12" }, "child": [] }] })(props);
+}
 function FiPlay(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "polygon", "attr": { "points": "5 3 19 12 5 21 5 3" }, "child": [] }] })(props);
 }
@@ -7226,6 +7229,9 @@ function FiGithub(props) {
 }
 function FiFolder(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" }, "child": [] }] })(props);
+}
+function FiFolderPlus(props) {
+  return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" }, "child": [] }, { "tag": "line", "attr": { "x1": "12", "y1": "11", "x2": "12", "y2": "17" }, "child": [] }, { "tag": "line", "attr": { "x1": "9", "y1": "14", "x2": "15", "y2": "14" }, "child": [] }] })(props);
 }
 function FiFile(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" }, "child": [] }, { "tag": "polyline", "attr": { "points": "13 2 13 9 20 9" }, "child": [] }] })(props);
@@ -7262,6 +7268,9 @@ function FiCheck(props) {
 }
 function FiCheckCircle(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M22 11.08V12a10 10 0 1 1-5.93-9.14" }, "child": [] }, { "tag": "polyline", "attr": { "points": "22 4 12 14.01 9 11.01" }, "child": [] }] })(props);
+}
+function FiBookmark(props) {
+  return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "path", "attr": { "d": "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" }, "child": [] }] })(props);
 }
 function FiArrowUp(props) {
   return GenIcon({ "attr": { "viewBox": "0 0 24 24", "fill": "none", "stroke": "currentColor", "strokeWidth": "2", "strokeLinecap": "round", "strokeLinejoin": "round" }, "child": [{ "tag": "line", "attr": { "x1": "12", "y1": "19", "x2": "12", "y2": "5" }, "child": [] }, { "tag": "polyline", "attr": { "points": "5 12 12 5 19 12" }, "child": [] }] })(props);
@@ -7447,6 +7456,18 @@ const zh = {
   sendTip: "发送（Enter）",
   /* left panel */
   recentProjects: "最近项目",
+  workspaces: "工作区",
+  createWorkspace: "新建工作区",
+  addWorkspace: "添加已有目录",
+  workspacePathLabel: "目录路径",
+  workspacePathPlaceholder: "如 D:\\projects\\my-app",
+  createWorkspacePlaceholder: "如 D:\\projects\\my-app（不存在将自动创建）",
+  createBtn: "创建",
+  addBtn: "添加",
+  pinWorkspace: "固定到工作区",
+  unpinWorkspace: "取消固定",
+  pinnedWorkspace: "已固定",
+  workspacesEmpty: "还没有固定工作区",
   runningConversations: "运行的对话",
   historySessions: "历史对话",
   openHistory: "历史对话",
@@ -7619,13 +7640,18 @@ const zh = {
   editProvider: "编辑服务商",
   builtinProviders: "内置服务商",
   hintKeyOnly: "只需填入 API 密钥",
+  openrouterHint: "填入 OpenRouter 密钥并添加模型 ID（如 anthropic/claude-sonnet-4）",
+  manageOpenRouterModels: "管理模型",
+  editOpenRouterModels: "OpenRouter 模型",
+  openrouterModelIdHint: "OpenRouter 模型 slug（见 openrouter.ai/models）",
+  openrouterModelIdPh: "anthropic/claude-sonnet-4",
   configuredBadge: "✓ 已配置",
   keyReady: "密钥已就绪",
   pasteKey: "粘贴 API 密钥…",
   savingKey: "保存中",
   saveKey: "保存密钥",
   customProviders: "自定义服务商",
-  customDesc: "用于 Ollama / vLLM / 兼容 OpenAI 的代理等，写入 pi 的 models.json，保存后热重载、立即生效。",
+  customDesc: "用于 Ollama / vLLM / 其他 OpenAI 兼容代理，写入 ~/.ds-web/models.json，保存后立即生效。",
   noCustomProviders: "还没有自定义服务商",
   modelsCount: "{n} 个模型",
   addProvider: "新增服务商",
@@ -7904,6 +7930,18 @@ const en$1 = {
   sendTip: "Send (Enter)",
   /* left panel */
   recentProjects: "Recent projects",
+  workspaces: "Workspaces",
+  createWorkspace: "New workspace",
+  addWorkspace: "Add existing directory",
+  workspacePathLabel: "Directory path",
+  workspacePathPlaceholder: "e.g. D:\\projects\\my-app",
+  createWorkspacePlaceholder: "e.g. D:\\projects\\my-app (created if missing)",
+  createBtn: "Create",
+  addBtn: "Add",
+  pinWorkspace: "Pin to workspaces",
+  unpinWorkspace: "Unpin",
+  pinnedWorkspace: "Pinned",
+  workspacesEmpty: "No pinned workspaces yet",
   runningConversations: "Running chats",
   historySessions: "History",
   openHistory: "History",
@@ -8076,13 +8114,18 @@ const en$1 = {
   editProvider: "Edit provider",
   builtinProviders: "Built-in providers",
   hintKeyOnly: "Just enter an API key",
+  openrouterHint: "Enter your OpenRouter key and add model IDs (e.g. anthropic/claude-sonnet-4)",
+  manageOpenRouterModels: "Manage models",
+  editOpenRouterModels: "OpenRouter models",
+  openrouterModelIdHint: "OpenRouter model slug (see openrouter.ai/models)",
+  openrouterModelIdPh: "anthropic/claude-sonnet-4",
   configuredBadge: "✓ Configured",
   keyReady: "Key ready",
   pasteKey: "Paste API key…",
   savingKey: "Saving",
   saveKey: "Save key",
   customProviders: "Custom providers",
-  customDesc: "For Ollama / vLLM / OpenAI-compatible proxies, etc. Written to pi's models.json — hot-reloaded immediately.",
+  customDesc: "For Ollama / vLLM / other OpenAI-compatible proxies. Saved to ~/.ds-web/models.json and applied immediately.",
   noCustomProviders: "No custom providers yet",
   modelsCount: "{n} models",
   addProvider: "Add provider",
@@ -8912,6 +8955,47 @@ function formatModified(ts2) {
   }
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
+function ProjectRow({
+  p: p2,
+  active,
+  onOpen,
+  onAct,
+  actTitle,
+  actIcon
+}) {
+  const t = useT();
+  const name2 = p2.path.split(/[\\/]/).pop() || p2.path;
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: `project-row ${active ? "active" : ""}`, children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsxs(
+      "button",
+      {
+        type: "button",
+        className: `project-item ${active ? "active" : ""}`,
+        title: p2.path,
+        onClick: onOpen,
+        children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(FiFolder, { className: "project-icon" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "project-info", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-name", children: name2 }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-path", children: p2.path })
+          ] }),
+          p2.pinned ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-pin", title: t("pinnedWorkspace"), children: /* @__PURE__ */ jsxRuntimeExports.jsx(FiBookmark, {}) }) : /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-time", children: formatModified(p2.lastUsed) })
+        ]
+      }
+    ),
+    /* @__PURE__ */ jsxRuntimeExports.jsx(
+      "button",
+      {
+        type: "button",
+        className: "project-act",
+        title: actTitle,
+        "aria-label": actTitle,
+        onClick: onAct,
+        children: actIcon
+      }
+    )
+  ] });
+}
 function LeftPanel({ chat, send }) {
   var _a2, _b2;
   const t = useT();
@@ -8919,37 +9003,156 @@ function LeftPanel({ chat, send }) {
   const currentCwd = (_b2 = chat.state) == null ? void 0 : _b2.cwd;
   const sessions = chat.sessions;
   const projects = chat.projects;
+  const pinned = projects.filter((p2) => p2.pinned);
+  const recent = projects.filter((p2) => !p2.pinned);
+  const [showCreate, setShowCreate] = reactExports.useState(false);
+  const [showAdd, setShowAdd] = reactExports.useState(false);
+  const [wsPath, setWsPath] = reactExports.useState("");
+  const [addPath, setAddPath] = reactExports.useState("");
+  const createPathRef = reactExports.useRef(null);
   const displayName = (s15) => {
     const title = s15.name || s15.firstMessage.trim();
     return title.length > 0 ? title : t("emptyChat");
   };
-  const projectName = (path2) => path2.split(/[\\/]/).pop() || path2;
+  const closeForms = () => {
+    setShowCreate(false);
+    setShowAdd(false);
+    setWsPath("");
+    setAddPath("");
+  };
+  const toggleCreate = () => {
+    setShowAdd(false);
+    const next = !showCreate;
+    setShowCreate(next);
+    if (next) setTimeout(() => {
+      var _a3;
+      return (_a3 = createPathRef.current) == null ? void 0 : _a3.focus();
+    }, 0);
+  };
+  const toggleAdd = () => {
+    setShowCreate(false);
+    setShowAdd(!showAdd);
+  };
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("aside", { className: "panel panel-left", children: [
-    projects.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "panel-projects", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "panel-section-title", children: t("recentProjects") }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "projects-scroll", children: projects.map((p2) => {
-        const active = currentCwd === p2.path;
-        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-          "button",
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "panel-projects", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "panel-section-head", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "panel-section-title", children: t("workspaces") }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "panel-section-actions", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              className: "icon-btn",
+              title: t("createWorkspace"),
+              "aria-label": t("createWorkspace"),
+              onClick: toggleCreate,
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(FiPlusSquare, {})
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              className: "icon-btn",
+              title: t("addWorkspace"),
+              "aria-label": t("addWorkspace"),
+              onClick: toggleAdd,
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(FiFolderPlus, {})
+            }
+          )
+        ] })
+      ] }),
+      showCreate && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "form",
+        {
+          className: "project-form",
+          onSubmit: (e) => {
+            e.preventDefault();
+            if (!wsPath.trim()) return;
+            send({ type: "create_workspace", path: wsPath.trim() });
+            closeForms();
+          },
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "project-form-label", htmlFor: "ws-create-path", children: t("workspacePathLabel") }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "input",
+              {
+                id: "ws-create-path",
+                className: "project-form-input mono",
+                ref: createPathRef,
+                value: wsPath,
+                placeholder: t("createWorkspacePlaceholder"),
+                onChange: (e) => setWsPath(e.target.value)
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "project-form-actions", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "button", className: "btn", onClick: closeForms, children: t("cancel") }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "submit", className: "btn primary", children: t("createBtn") })
+            ] })
+          ]
+        }
+      ),
+      showAdd && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "form",
+        {
+          className: "project-form",
+          onSubmit: (e) => {
+            e.preventDefault();
+            if (!addPath.trim()) return;
+            send({ type: "add_project", path: addPath.trim() });
+            closeForms();
+          },
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("label", { className: "project-form-label", htmlFor: "ws-path", children: t("workspacePathLabel") }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "input",
+              {
+                id: "ws-path",
+                className: "project-form-input mono",
+                value: addPath,
+                placeholder: t("workspacePathPlaceholder"),
+                onChange: (e) => setAddPath(e.target.value)
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "project-form-actions", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "button", className: "btn", onClick: closeForms, children: t("cancel") }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("button", { type: "submit", className: "btn primary", children: t("addBtn") })
+            ] })
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "projects-scroll", children: [
+        pinned.map((p2) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ProjectRow,
           {
-            type: "button",
-            className: `project-item ${active ? "active" : ""}`,
-            title: p2.path,
-            onClick: () => {
-              if (!active) send({ type: "set_cwd", path: p2.path });
+            p: p2,
+            active: currentCwd === p2.path,
+            onOpen: () => {
+              if (currentCwd !== p2.path) send({ type: "set_cwd", path: p2.path });
             },
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(FiFolder, { className: "project-icon" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "project-info", children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-name", children: projectName(p2.path) }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-path", children: p2.path })
-              ] }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "project-time", children: formatModified(p2.lastUsed) })
-            ]
+            actTitle: t("unpinWorkspace"),
+            actIcon: /* @__PURE__ */ jsxRuntimeExports.jsx(FiX, {}),
+            onAct: () => send({ type: "remove_project", path: p2.path })
           },
           p2.path
-        );
-      }) })
+        )),
+        pinned.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "panel-empty", children: t("workspacesEmpty") }),
+        recent.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "project-subhead", children: t("recentProjects") }),
+        recent.map((p2) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+          ProjectRow,
+          {
+            p: p2,
+            active: currentCwd === p2.path,
+            onOpen: () => {
+              if (currentCwd !== p2.path) send({ type: "set_cwd", path: p2.path });
+            },
+            actTitle: t("pinWorkspace"),
+            actIcon: /* @__PURE__ */ jsxRuntimeExports.jsx(FiBookmark, {}),
+            onAct: () => send({ type: "add_project", path: p2.path })
+          },
+          p2.path
+        ))
+      ] })
     ] }),
     chat.conversations.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "panel-convs", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "panel-section-title", children: t("runningConversations") }),
@@ -48820,6 +49023,16 @@ const emptyDraft = () => ({
   authHeader: true,
   models: [emptyModel()]
 });
+const BUILTIN_IDS = /* @__PURE__ */ new Set(["deepseek", "openrouter"]);
+const emptyOpenRouterDraft = () => ({
+  providerId: "openrouter",
+  name: "OpenRouter",
+  api: "openai-completions",
+  baseUrl: "https://openrouter.ai/api/v1",
+  apiKey: "",
+  authHeader: true,
+  models: [emptyModel()]
+});
 function toDraft(p2) {
   return {
     providerId: p2.providerId,
@@ -48841,6 +49054,10 @@ function toDraft(p2) {
     })
   };
 }
+function toOpenRouterDraft(p2) {
+  if (p2) return toDraft(p2);
+  return emptyOpenRouterDraft();
+}
 function ModelConfigModal({
   send,
   providers,
@@ -48851,6 +49068,9 @@ function ModelConfigModal({
   const [editing, setEditing] = reactExports.useState(null);
   const [keys2, setKeys] = reactExports.useState({});
   const [savingKey, setSavingKey] = reactExports.useState(null);
+  const openrouterConfig = providers.find((p2) => p2.providerId === "openrouter");
+  const customProviders = providers.filter((p2) => !BUILTIN_IDS.has(p2.providerId));
+  const editingOpenRouter = (editing == null ? void 0 : editing.providerId) === "openrouter";
   reactExports.useEffect(() => {
     send({ type: "list_models_config" });
     send({ type: "list_providers" });
@@ -48887,6 +49107,13 @@ function ModelConfigModal({
       models
     };
     send({ type: "save_model_config", providerId, config });
+    if (providerId === "openrouter") {
+      setEditing(null);
+      send({ type: "list_models_config" });
+      send({ type: "list_providers" });
+      send({ type: "list_models" });
+      return;
+    }
     onClose();
   };
   const removeProvider = (p2) => {
@@ -48917,13 +49144,14 @@ function ModelConfigModal({
         children: /* @__PURE__ */ jsxRuntimeExports.jsx(FiX, {})
       }
     ),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "modal-head", children: /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { children: editing ? t("editProvider") : t("manageModelsTitle") }) }),
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "modal-head", children: /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { children: editingOpenRouter ? t("editOpenRouterModels") : editing ? t("editProvider") : t("manageModelsTitle") }) }),
     !editing ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "form-section-title", children: [
         t("builtinProviders"),
         " ",
         /* @__PURE__ */ jsxRuntimeExports.jsx("em", { className: "section-hint", children: t("hintKeyOnly") })
       ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "modal-desc", children: t("openrouterHint") }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-list", children: [
         providerStatus.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dd-loading", children: t("loading") }),
         providerStatus.map((p2) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-row", children: [
@@ -48932,41 +49160,59 @@ function ModelConfigModal({
             /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "provider-sub", children: [
               p2.id,
               p2.configured && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge", children: t("configuredBadge") }),
+              p2.id === "openrouter" && (p2.modelsCount ?? 0) > 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge dim", children: t("modelsCount", { n: p2.modelsCount ?? 0 }) }),
               p2.source && !p2.configured && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge dim", children: p2.source })
             ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "provider-actions", children: p2.configured ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge", children: t("keyReady") }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(
-              "input",
-              {
-                type: "password",
-                className: "key-input",
-                placeholder: t("pasteKey"),
-                value: keys2[p2.id] ?? "",
-                onChange: (e) => setKeys((k) => ({ ...k, [p2.id]: e.target.value }))
-              }
-            ),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-actions", children: [
+            p2.id === "openrouter" && /* @__PURE__ */ jsxRuntimeExports.jsxs(
               "button",
               {
                 type: "button",
-                className: "btn primary sm",
-                disabled: !(keys2[p2.id] ?? "").trim() || savingKey === p2.id,
-                onClick: () => saveBuiltinKey(p2),
+                className: "btn sm",
+                onClick: () => setEditing(toOpenRouterDraft(openrouterConfig)),
                 children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(FiKey, {}),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(FiEdit2, {}),
                   " ",
-                  savingKey === p2.id ? t("savingKey") : t("saveKey")
+                  t("manageOpenRouterModels")
                 ]
               }
-            )
-          ] }) })
+            ),
+            p2.configured && p2.id !== "openrouter" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge", children: t("keyReady") }),
+            !p2.configured && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "input",
+                {
+                  type: "password",
+                  className: "key-input",
+                  placeholder: t("pasteKey"),
+                  value: keys2[p2.id] ?? "",
+                  onChange: (e) => setKeys((k) => ({ ...k, [p2.id]: e.target.value }))
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  className: "btn primary sm",
+                  disabled: !(keys2[p2.id] ?? "").trim() || savingKey === p2.id,
+                  onClick: () => saveBuiltinKey(p2),
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(FiKey, {}),
+                    " ",
+                    savingKey === p2.id ? t("savingKey") : t("saveKey")
+                  ]
+                }
+              )
+            ] }),
+            p2.configured && p2.id === "openrouter" && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "auth-badge", children: t("keyReady") })
+          ] })
         ] }, p2.id))
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "form-section-title", children: t("customProviders") }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "modal-desc", children: t("customDesc") }),
-      providers.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dd-loading", children: t("noCustomProviders") }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "provider-list", children: providers.map((p2) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-row", children: [
+      customProviders.length === 0 && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "dd-loading", children: t("noCustomProviders") }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "provider-list", children: customProviders.map((p2) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-row", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-info", children: [
           /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "provider-name", children: p2.providerId }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "provider-sub", children: [
@@ -49011,6 +49257,79 @@ function ModelConfigModal({
           ]
         }
       ) })
+    ] }) : editingOpenRouter ? /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-form", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "modal-desc", children: t("openrouterModelIdHint") }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "form-section-title", children: t("modelsTitle") }),
+      editing.models.map((m, i) => /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "model-row", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "input",
+          {
+            type: "text",
+            value: m.id,
+            onChange: (e) => setModel(i, { id: e.target.value }),
+            placeholder: t("openrouterModelIdPh")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "input",
+          {
+            type: "text",
+            value: m.name,
+            onChange: (e) => setModel(i, { name: e.target.value }),
+            placeholder: t("displayName")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            className: "iconbtn danger",
+            title: t("removeModel"),
+            onClick: () => setEditing({
+              ...editing,
+              models: editing.models.filter((_2, j2) => j2 !== i)
+            }),
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(FiTrash2, {})
+          }
+        )
+      ] }, i)),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "button",
+        {
+          type: "button",
+          className: "btn",
+          onClick: () => setEditing({
+            ...editing,
+            models: [...editing.models, emptyModel()]
+          }),
+          children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(FiPlus, {}),
+            " ",
+            t("addModel")
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "modal-actions", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            className: "btn",
+            onClick: () => setEditing(null),
+            children: t("cancel")
+          }
+        ),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
+          "button",
+          {
+            type: "button",
+            className: "btn primary",
+            disabled: !editing.models.some((m) => m.id.trim()),
+            onClick: save,
+            children: t("save")
+          }
+        )
+      ] })
     ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "provider-form", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "form-grid", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("label", { className: "field", children: [
@@ -49024,7 +49343,7 @@ function ModelConfigModal({
             {
               type: "text",
               value: editing.providerId,
-              disabled: providers.some(
+              disabled: customProviders.some(
                 (p2) => p2.providerId === editing.providerId
               ),
               onChange: (e) => setEditing({ ...editing, providerId: e.target.value }),

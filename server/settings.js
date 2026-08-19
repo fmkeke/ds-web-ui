@@ -352,10 +352,10 @@ export class SettingsStore {
 	 * <dataDir>/runtime/cordis-<clientId>.yml. Returns the absolute path for
 	 * DSH_CORDIS_CONFIG / argv.
 	 */
-	writeEffectiveCordis(clientId, presetId) {
+	writeEffectiveCordis(clientId, presetId, llmConfig) {
 		const preset = this.getPreset(presetId) ?? this.getPreset(this.data.defaultPresetId);
 		if (!preset) throw new Error("没有可用的预设。");
-		const text = generateCordis(preset);
+		const text = generateCordis(preset, llmConfig);
 		const dir = join(this.dataDir, "runtime");
 		mkdirSync(dir, { recursive: true });
 		const safe = String(clientId ?? "client").replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -389,7 +389,25 @@ function shellDisabledExpr(id, enabled) {
  * @param {object} preset — a preset object (see SettingsStore).
  * @returns {string} the cordis.yml text with every marker substituted.
  */
-export function generateCordis(preset) {
+/** Format llm-deepseek cordis config block (OpenRouter / custom proxy). */
+function formatLlmDeepseekConfig(llmConfig) {
+	if (!llmConfig || typeof llmConfig !== "object") return "";
+	const lines = ["  config:"];
+	if (llmConfig.baseURL) lines.push(`    baseURL: ${llmConfig.baseURL}`);
+	if (llmConfig.thinking) lines.push(`    thinking: ${llmConfig.thinking}`);
+	if (Array.isArray(llmConfig.models) && llmConfig.models.length > 0) {
+		lines.push("    models:");
+		for (const m of llmConfig.models) {
+			lines.push(`      - id: ${JSON.stringify(m.id)}`);
+			if (m.name) lines.push(`        name: ${JSON.stringify(m.name)}`);
+			if (m.contextWindow) lines.push(`        contextWindow: ${m.contextWindow}`);
+			if (m.maxTokens) lines.push(`        maxTokens: ${m.maxTokens}`);
+		}
+	}
+	return lines.length > 1 ? lines.join("\n") + "\n" : "";
+}
+
+export function generateCordis(preset, llmConfig) {
 	const tpl = existsSync(templatePath)
 		? readFileSync(templatePath, "utf8")
 		: readFileSync(join(dirname(fileURLToPath(import.meta.url)), "cordis.template.yml"), "utf8");
@@ -503,6 +521,7 @@ export function generateCordis(preset) {
 	}
 
 	const out = tpl
+		.replace("{{LLM_DEEPSEEK_CONFIG}}", formatLlmDeepseekConfig(llmConfig))
 		.replace("{{AGENT_LOOP_CONFIG}}", agentLoop)
 		.replace("{{BASH_DISABLED}}", shellDisabledExpr("bash", plugins.bash))
 		.replace("{{PWSH_DISABLED}}", shellDisabledExpr("pwsh", plugins.pwsh))
